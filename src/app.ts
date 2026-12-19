@@ -1,4 +1,5 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
+import { Scalar } from "@scalar/hono-api-reference";
 
 const HealthResponseSchema = z
   .object({
@@ -26,6 +27,16 @@ export function createApp() {
   app.openapi(healthRoute, (c) =>
     c.json({ status: "ok" as const, uptimeSeconds: Math.round(process.uptime()) }, 200),
   );
+  app.doc31("/openapi.json", {
+    openapi: "3.1.0",
+    info: {
+      title: "NexaFlow API",
+      version: "0.1.0",
+      description: "Backend API for the NexaFlow project management platform.",
+    },
+  });
+
+  app.get("/docs", Scalar({ url: "/openapi.json" }));
 
   return app;
 }
