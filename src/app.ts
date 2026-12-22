@@ -1,5 +1,6 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
+import { createLogger, type Logger } from "./lib/logger.js";
 
 const HealthResponseSchema = z
   .object({
@@ -21,12 +22,56 @@ const healthRoute = createRoute({
   },
 });
 
-export function createApp() {
-  const app = new OpenAPIHono();
+interface AppEnv {
+  Variables: { requestId: string };
+}
+
+export interface AppOptions {
+  logger?: Logger;
+}
+
+export function createApp(options: AppOptions = {}) {
+  const logger = options.logger ?? createLogger("silent");
+  const app = new OpenAPIHono<AppEnv>();
+
+  app.use("*", async (c, next) => {
+    const requestId = crypto.randomUUID();
+    c.set("requestId", requestId);
+    c.header("X-Request-Id", requestId);
+    const start = performance.now();
+    await next();
+    logger.info(
+      {
+        requestId,
+        method: c.req.method,
+        path: c.req.path,
+        status: c.res.status,
+        durationMs: Math.round(performance.now() - start),
+      },
+      "request completed",
+    );
+  });
+
+  app.notFound((c) =>
+    c.json(
+      { error: { code: "not_found", message: "Route not found", requestId: c.get("requestId") } },
+      404,
+    ),
+  );
+
+  app.onError((error, c) => {
+    const requestId = c.get("requestId");
+    logger.error({ requestId, err: error }, "unhandled error");
+    return c.json(
+      { error: { code: "internal_error", message: "Internal server error", requestId } },
+      500,
+    );
+  });
 
   app.openapi(healthRoute, (c) =>
     c.json({ status: "ok" as const, uptimeSeconds: Math.round(process.uptime()) }, 200),
   );
+
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: {
