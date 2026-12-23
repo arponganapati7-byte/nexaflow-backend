@@ -30,6 +30,17 @@ pnpm dev
 
 The server starts on `http://localhost:3000`. Interactive API docs are at `http://localhost:3000/docs`.
 
+## Local database
+
+Requires Docker Desktop.
+
+```powershell
+Copy-Item .env.example .env   # then set POSTGRES_PASSWORD in .env
+pnpm db:up
+```
+
+`pnpm db:down` stops the database and keeps its data.
+
 ## Scripts
 
 | Command             | What it does                              |
