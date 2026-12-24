@@ -13,6 +13,7 @@ Early foundation (Phase 1). Working today:
 - OpenAPI 3.1 document at `/openapi.json` and interactive docs at `/docs`
 - Strict TypeScript, ESLint, Prettier and tests with Vitest
 - GitHub Actions CI, with `main` protected
+- `GET /health` (liveness) and `GET /ready` (readiness, checks the database)
 
 Planned next: PostgreSQL with Drizzle, Better Auth, organizations and roles. These are not implemented yet.
 
