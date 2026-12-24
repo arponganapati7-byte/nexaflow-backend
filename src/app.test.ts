@@ -60,3 +60,36 @@ describe("request handling", () => {
     expect(text).not.toContain("secret-db-password");
   });
 });
+describe("GET /ready", () => {
+  it("returns 200 when every readiness check passes", async () => {
+    const app = createApp({ readinessChecks: { database: () => Promise.resolve() } });
+    const response = await app.request("/ready");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok", checks: { database: "ok" } });
+  });
+
+  it("returns 503 when a check fails", async () => {
+    const app = createApp({
+      readinessChecks: { database: () => Promise.reject(new Error("secret-connection-string")) },
+    });
+    const response = await app.request("/ready");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      status: "unavailable",
+      checks: { database: "failed" },
+    });
+  });
+
+  it("never leaks the reason a check failed", async () => {
+    const app = createApp({
+      readinessChecks: { database: () => Promise.reject(new Error("secret-connection-string")) },
+    });
+    const response = await app.request("/ready");
+    expect(await response.text()).not.toContain("secret-connection-string");
+  });
+
+  it("is documented in the OpenAPI document", async () => {
+    const response = await createApp().request("/openapi.json");
+    expect(await response.json()).toMatchObject({ paths: { "/ready": {} } });
+  });
+});

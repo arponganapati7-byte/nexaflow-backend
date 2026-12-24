@@ -21,6 +21,30 @@ const healthRoute = createRoute({
     },
   },
 });
+const ReadyResponseSchema = z
+  .object({
+    status: z.enum(["ok", "unavailable"]),
+    checks: z.record(z.string(), z.enum(["ok", "failed"])),
+  })
+  .openapi("ReadyResponse");
+
+const readyRoute = createRoute({
+  method: "get",
+  path: "/ready",
+  tags: ["System"],
+  summary: "Readiness check",
+  description: "Returns 503 if a required dependency, such as the database, is unavailable.",
+  responses: {
+    200: {
+      description: "All dependencies are available",
+      content: { "application/json": { schema: ReadyResponseSchema } },
+    },
+    503: {
+      description: "At least one dependency is unavailable",
+      content: { "application/json": { schema: ReadyResponseSchema } },
+    },
+  },
+});
 
 interface AppEnv {
   Variables: { requestId: string };
@@ -28,9 +52,11 @@ interface AppEnv {
 
 export interface AppOptions {
   logger?: Logger;
+  readinessChecks?: Record<string, () => Promise<void>>;
 }
 
 export function createApp(options: AppOptions = {}) {
+  const readinessChecks = options.readinessChecks ?? {};
   const logger = options.logger ?? createLogger("silent");
   const app = new OpenAPIHono<AppEnv>();
 
@@ -71,6 +97,27 @@ export function createApp(options: AppOptions = {}) {
   app.openapi(healthRoute, (c) =>
     c.json({ status: "ok" as const, uptimeSeconds: Math.round(process.uptime()) }, 200),
   );
+  app.openapi(readyRoute, async (c) => {
+    const results = await Promise.all(
+      Object.entries(readinessChecks).map(async ([name, check]) => {
+        try {
+          await check();
+          return [name, "ok"] as const;
+        } catch (error) {
+          logger.error(
+            { requestId: c.get("requestId"), check: name, err: error },
+            "readiness check failed",
+          );
+          return [name, "failed"] as const;
+        }
+      }),
+    );
+    const checks = Object.fromEntries(results);
+    if (results.every(([, status]) => status === "ok")) {
+      return c.json({ status: "ok" as const, checks }, 200);
+    }
+    return c.json({ status: "unavailable" as const, checks }, 503);
+  });
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
