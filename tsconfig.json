@@ -14,9 +14,7 @@
     "isolatedModules": true,
 
     "skipLibCheck": true,
-    "sourceMap": true,
-    "rootDir": "src",
-    "outDir": "dist"
+    "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src", "*.ts"]
 }

@@ -8,6 +8,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file=.env src/db/migrate-cli.ts",
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "typecheck": "tsc --noEmit",
@@ -29,8 +32,10 @@
   "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@testcontainers/postgresql": "^12.2.3",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
