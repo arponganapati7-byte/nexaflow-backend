@@ -1,5 +1,7 @@
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
+import { cors } from "hono/cors";
+import type { Auth } from "./auth/auth.js";
 import { createLogger, type Logger } from "./lib/logger.js";
 
 const HealthResponseSchema = z
@@ -21,6 +23,7 @@ const healthRoute = createRoute({
     },
   },
 });
+
 const ReadyResponseSchema = z
   .object({
     status: z.enum(["ok", "unavailable"]),
@@ -46,18 +49,60 @@ const readyRoute = createRoute({
   },
 });
 
+const ErrorResponseSchema = z
+  .object({
+    error: z.object({
+      code: z.string(),
+      message: z.string(),
+      requestId: z.string(),
+    }),
+  })
+  .openapi("ErrorResponse");
+
+const MeResponseSchema = z
+  .object({
+    id: z.string(),
+    email: z.string(),
+    name: z.string(),
+  })
+  .openapi("MeResponse");
+
+const meRoute = createRoute({
+  method: "get",
+  path: "/v1/me",
+  tags: ["Account"],
+  summary: "Current user",
+  description: "Returns the signed-in user. Requires a valid session cookie.",
+  responses: {
+    200: {
+      description: "The signed-in user",
+      content: { "application/json": { schema: MeResponseSchema } },
+    },
+    401: {
+      description: "No valid session",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+  },
+});
+
+type SessionData = Auth["$Infer"]["Session"];
+
 interface AppEnv {
-  Variables: { requestId: string };
+  Variables: { requestId: string; session: SessionData | null };
 }
 
 export interface AppOptions {
   logger?: Logger;
   readinessChecks?: Record<string, () => Promise<void>>;
+  auth?: Auth;
+  trustedOrigins?: string[];
 }
 
 export function createApp(options: AppOptions = {}) {
-  const readinessChecks = options.readinessChecks ?? {};
   const logger = options.logger ?? createLogger("silent");
+  const readinessChecks = options.readinessChecks ?? {};
+  const trustedOrigins = options.trustedOrigins ?? [];
+  const auth = options.auth;
   const app = new OpenAPIHono<AppEnv>();
 
   app.use("*", async (c, next) => {
@@ -78,6 +123,20 @@ export function createApp(options: AppOptions = {}) {
     );
   });
 
+  if (trustedOrigins.length > 0) {
+    app.use("*", cors({ origin: trustedOrigins, credentials: true }));
+  }
+
+  app.use("/v1/*", async (c, next) => {
+    const session = auth ? await auth.api.getSession({ headers: c.req.raw.headers }) : null;
+    c.set("session", session);
+    await next();
+  });
+
+  if (auth) {
+    app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+  }
+
   app.notFound((c) =>
     c.json(
       { error: { code: "not_found", message: "Route not found", requestId: c.get("requestId") } },
@@ -97,6 +156,7 @@ export function createApp(options: AppOptions = {}) {
   app.openapi(healthRoute, (c) =>
     c.json({ status: "ok" as const, uptimeSeconds: Math.round(process.uptime()) }, 200),
   );
+
   app.openapi(readyRoute, async (c) => {
     const results = await Promise.all(
       Object.entries(readinessChecks).map(async ([name, check]) => {
@@ -117,6 +177,23 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ status: "ok" as const, checks }, 200);
     }
     return c.json({ status: "unavailable" as const, checks }, 503);
+  });
+
+  app.openapi(meRoute, (c) => {
+    const session = c.get("session");
+    if (!session) {
+      return c.json(
+        {
+          error: {
+            code: "unauthorized",
+            message: "Authentication required",
+            requestId: c.get("requestId"),
+          },
+        },
+        401,
+      );
+    }
+    return c.json({ id: session.user.id, email: session.user.email, name: session.user.name }, 200);
   });
 
   app.doc31("/openapi.json", {

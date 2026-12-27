@@ -93,3 +93,15 @@ describe("GET /ready", () => {
     expect(await response.json()).toMatchObject({ paths: { "/ready": {} } });
   });
 });
+describe("GET /v1/me", () => {
+  it("returns 401 JSON when there is no session", async () => {
+    const response = await createApp().request("/v1/me");
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: "unauthorized" } });
+  });
+
+  it("is documented in the OpenAPI document", async () => {
+    const response = await createApp().request("/openapi.json");
+    expect(await response.json()).toMatchObject({ paths: { "/v1/me": {} } });
+  });
+});
