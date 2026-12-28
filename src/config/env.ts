@@ -15,6 +15,20 @@ const envSchema = z.object({
         return false;
       }
     }, "must be a valid postgres:// or postgresql:// URL"),
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  BETTER_AUTH_URL: z.url("must be a valid URL"),
+  TRUSTED_ORIGINS: z
+    .string()
+    .default("http://localhost:3001,http://localhost:3002")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    )
+    .pipe(
+      z.array(z.url("must be a list of valid URLs")).min(1, "must contain at least one origin"),
+    ),
 });
 
 export type Env = z.infer<typeof envSchema>;

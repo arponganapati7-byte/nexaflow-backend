@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import * as schema from "./schema/index.js";
 
 export function createDatabase(connectionString: string) {
   const pool = new pg.Pool({
@@ -9,7 +10,7 @@ export function createDatabase(connectionString: string) {
     idleTimeoutMillis: 30000,
   });
 
-  const db = drizzle({ client: pool });
+  const db = drizzle({ client: pool, schema });
 
   return {
     db,
