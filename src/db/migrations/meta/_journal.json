@@ -15,6 +15,20 @@
       "when": 1798362255620,
       "tag": "0001_auth_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798530076779,
+      "tag": "0002_organizations",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798530129038,
+      "tag": "0003_member_indexes",
+      "breakpoints": true
     }
   ]
 }

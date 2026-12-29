@@ -2,7 +2,13 @@ import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 import type { Auth } from "./auth/auth.js";
+import type { Database } from "./db/client.js";
+import type { AppEnv } from "./lib/app-env.js";
+import { errorPayload } from "./lib/errors.js";
 import { createLogger, type Logger } from "./lib/logger.js";
+import { ErrorResponseSchema } from "./lib/schemas.js";
+import { requireOrgMembership } from "./middleware/org-guards.js";
+import { registerOrganizationRoutes } from "./modules/organizations/organizations.routes.js";
 
 const HealthResponseSchema = z
   .object({
@@ -49,16 +55,6 @@ const readyRoute = createRoute({
   },
 });
 
-const ErrorResponseSchema = z
-  .object({
-    error: z.object({
-      code: z.string(),
-      message: z.string(),
-      requestId: z.string(),
-    }),
-  })
-  .openapi("ErrorResponse");
-
 const MeResponseSchema = z
   .object({
     id: z.string(),
@@ -85,16 +81,11 @@ const meRoute = createRoute({
   },
 });
 
-type SessionData = Auth["$Infer"]["Session"];
-
-interface AppEnv {
-  Variables: { requestId: string; session: SessionData | null };
-}
-
 export interface AppOptions {
   logger?: Logger;
   readinessChecks?: Record<string, () => Promise<void>>;
   auth?: Auth;
+  db?: Database["db"];
   trustedOrigins?: string[];
 }
 
@@ -103,11 +94,14 @@ export function createApp(options: AppOptions = {}) {
   const readinessChecks = options.readinessChecks ?? {};
   const trustedOrigins = options.trustedOrigins ?? [];
   const auth = options.auth;
+  const db = options.db;
   const app = new OpenAPIHono<AppEnv>();
 
   app.use("*", async (c, next) => {
     const requestId = crypto.randomUUID();
     c.set("requestId", requestId);
+    c.set("session", null);
+    c.set("membership", null);
     c.header("X-Request-Id", requestId);
     const start = performance.now();
     await next();
@@ -133,24 +127,23 @@ export function createApp(options: AppOptions = {}) {
     await next();
   });
 
+  if (db) {
+    // One guard for every organization-scoped route: tenant comes from the URL (ADR 0002).
+    app.use("/v1/organizations/:orgId/*", requireOrgMembership(db));
+  }
+
   if (auth) {
     app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
   }
 
   app.notFound((c) =>
-    c.json(
-      { error: { code: "not_found", message: "Route not found", requestId: c.get("requestId") } },
-      404,
-    ),
+    c.json(errorPayload(c.get("requestId"), "not_found", "Route not found"), 404),
   );
 
   app.onError((error, c) => {
     const requestId = c.get("requestId");
     logger.error({ requestId, err: error }, "unhandled error");
-    return c.json(
-      { error: { code: "internal_error", message: "Internal server error", requestId } },
-      500,
-    );
+    return c.json(errorPayload(requestId, "internal_error", "Internal server error"), 500);
   });
 
   app.openapi(healthRoute, (c) =>
@@ -183,18 +176,16 @@ export function createApp(options: AppOptions = {}) {
     const session = c.get("session");
     if (!session) {
       return c.json(
-        {
-          error: {
-            code: "unauthorized",
-            message: "Authentication required",
-            requestId: c.get("requestId"),
-          },
-        },
+        errorPayload(c.get("requestId"), "unauthorized", "Authentication required"),
         401,
       );
     }
     return c.json({ id: session.user.id, email: session.user.email, name: session.user.name }, 200);
   });
+
+  if (db) {
+    registerOrganizationRoutes(app, db);
+  }
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
