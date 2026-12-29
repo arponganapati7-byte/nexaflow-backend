@@ -18,6 +18,11 @@ NexaFlow has organization roles (Owner, Admin, Member, Viewer) and platform role
   organization" is never used for authorization.
 - Every tenant table carries `organization_id`. PostgreSQL row-level security is added later
   as defense in depth, not as the only protection.
+- A user who is not a member of an organization receives `404 Not Found`, identical to the
+  response for an organization that does not exist, so organization IDs are never confirmed.
+- One middleware applies the membership check to every route under
+  `/v1/organizations/{orgId}/`. Routes declare only the permission they need, and a route
+  without a membership fails closed.
 
 ## Consequences
 
