@@ -1,27 +1,12 @@
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.js";
-import { createAuth } from "./auth/auth.js";
+import { buildApp } from "./build-app.js";
 import { EnvValidationError, parseEnv } from "./config/env.js";
-import { createDatabase } from "./db/client.js";
 import { createLogger } from "./lib/logger.js";
 
 try {
   const env = parseEnv(process.env);
   const logger = createLogger(env.LOG_LEVEL);
-  const database = createDatabase(env.DATABASE_URL);
-  const auth = createAuth({
-    db: database.db,
-    secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_URL,
-    trustedOrigins: env.TRUSTED_ORIGINS,
-  });
-  const app = createApp({
-    logger,
-    readinessChecks: { database: database.ping },
-    auth,
-    db: database.db,
-    trustedOrigins: env.TRUSTED_ORIGINS,
-  });
+  const { app, database } = buildApp(env, logger);
 
   const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
     logger.info({ port: info.port }, "server listening");
