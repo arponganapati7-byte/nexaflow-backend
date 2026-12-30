@@ -1,8 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { admin, organization } from "better-auth/plugins";
 import type { Database } from "../db/client.js";
-import { organization } from "better-auth/plugins";
 import { ac, roles } from "./permissions.js";
+import { platformAc, platformRoles } from "./platform-permissions.js";
 
 export interface AuthOptions {
   db: Database["db"];
@@ -28,6 +29,12 @@ export function createAuth(options: AuthOptions) {
         roles,
         creatorRole: "owner",
         invitationExpiresIn: 60 * 60 * 48,
+      }),
+      admin({
+        ac: platformAc,
+        roles: platformRoles,
+        defaultRole: "user",
+        adminRoles: ["super_admin"],
       }),
     ],
   });

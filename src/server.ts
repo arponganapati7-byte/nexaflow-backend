@@ -19,6 +19,7 @@ try {
     logger,
     readinessChecks: { database: database.ping },
     auth,
+    db: database.db,
     trustedOrigins: env.TRUSTED_ORIGINS,
   });
 

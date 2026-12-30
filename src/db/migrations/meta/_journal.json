@@ -29,6 +29,13 @@
       "when": 1798530129038,
       "tag": "0003_member_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798611585917,
+      "tag": "0004_platform_roles",
+      "breakpoints": true
     }
   ]
 }

@@ -30,3 +30,23 @@ NexaFlow has organization roles (Owner, Admin, Member, Viewer) and platform role
 - The tenant of every request is visible in logs and tests.
 - Every tenant endpoint needs the membership middleware. Missing it is a security bug, so
   tenant isolation tests are mandatory for each new endpoint.
+
+## Platform roles
+
+- Platform roles are stored on `user.role`: `super_admin`, `editor`, and the default `user`.
+  None of these names overlaps with an organization role.
+- A client can never set its own role. Better Auth rejects a role in the sign-up request, and a
+  test guards this behavior against library upgrades.
+- Everything under `/v1/admin/` requires a platform role through one middleware. Routes narrow
+  it (user management is `super_admin` only).
+- Platform roles grant no access to organization data, and organization roles grant no
+  platform access. Both directions are tested.
+- The first super admin is created from the command line (`pnpm admin:promote`), which needs
+  database access and cannot be reached through the API.
+
+## Known gaps
+
+- Admin routes do not yet have rate limiting or audit logging. Both are planned before any
+  admin route that changes data exists.
+- Better Auth's own `/api/auth/admin/*` endpoints (set role, ban, impersonate) are reachable by
+  super admins and are not audit logged. The audit work must cover them or disable them.
