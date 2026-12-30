@@ -8,6 +8,8 @@ import { errorPayload } from "./lib/errors.js";
 import { createLogger, type Logger } from "./lib/logger.js";
 import { ErrorResponseSchema } from "./lib/schemas.js";
 import { requireOrgMembership } from "./middleware/org-guards.js";
+import { requirePlatformRole } from "./middleware/platform-guards.js";
+import { registerAdminRoutes } from "./modules/admin/admin.routes.js";
 import { registerOrganizationRoutes } from "./modules/organizations/organizations.routes.js";
 
 const HealthResponseSchema = z
@@ -60,6 +62,7 @@ const MeResponseSchema = z
     id: z.string(),
     email: z.string(),
     name: z.string(),
+    platformRole: z.string(),
   })
   .openapi("MeResponse");
 
@@ -68,7 +71,8 @@ const meRoute = createRoute({
   path: "/v1/me",
   tags: ["Account"],
   summary: "Current user",
-  description: "Returns the signed-in user. Requires a valid session cookie.",
+  description:
+    "Returns the signed-in user and their platform role (user, editor or super_admin). Requires a valid session cookie.",
   responses: {
     200: {
       description: "The signed-in user",
@@ -127,6 +131,9 @@ export function createApp(options: AppOptions = {}) {
     await next();
   });
 
+  // Platform staff only. Individual admin routes narrow this further (ADR 0002).
+  app.use("/v1/admin/*", requirePlatformRole("super_admin", "editor"));
+
   if (db) {
     // One guard for every organization-scoped route: tenant comes from the URL (ADR 0002).
     app.use("/v1/organizations/:orgId/*", requireOrgMembership(db));
@@ -180,11 +187,20 @@ export function createApp(options: AppOptions = {}) {
         401,
       );
     }
-    return c.json({ id: session.user.id, email: session.user.email, name: session.user.name }, 200);
+    return c.json(
+      {
+        id: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
+        platformRole: session.user.role ?? "user",
+      },
+      200,
+    );
   });
 
   if (db) {
     registerOrganizationRoutes(app, db);
+    registerAdminRoutes(app, db);
   }
 
   app.doc31("/openapi.json", {
