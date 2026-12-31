@@ -29,6 +29,9 @@ const envSchema = z.object({
     .pipe(
       z.array(z.url("must be a list of valid URLs")).min(1, "must contain at least one origin"),
     ),
+  SMTP_HOST: z.string().min(1).default("localhost"),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  EMAIL_FROM: z.string().min(1).default("NexaFlow <no-reply@nexaflow.local>"),
 });
 
 export type Env = z.infer<typeof envSchema>;

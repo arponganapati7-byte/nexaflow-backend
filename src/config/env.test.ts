@@ -19,6 +19,9 @@ describe("parseEnv", () => {
       LOG_LEVEL: "info",
       ...base,
       TRUSTED_ORIGINS: ["http://localhost:3001", "http://localhost:3002"],
+      SMTP_HOST: "localhost",
+      SMTP_PORT: 1025,
+      EMAIL_FROM: "NexaFlow <no-reply@nexaflow.local>",
     });
   });
 
@@ -82,5 +85,21 @@ describe("parseEnv", () => {
 
   it("rejects a TRUSTED_ORIGINS entry that is not a URL", () => {
     expect(() => parseEnv({ ...base, TRUSTED_ORIGINS: "not-a-url" })).toThrow(/TRUSTED_ORIGINS/);
+  });
+
+  it("reads SMTP settings and converts the port", () => {
+    const env = parseEnv({
+      ...base,
+      SMTP_HOST: "mail.internal",
+      SMTP_PORT: "2525",
+      EMAIL_FROM: "Team <team@example.com>",
+    });
+    expect(env.SMTP_HOST).toBe("mail.internal");
+    expect(env.SMTP_PORT).toBe(2525);
+    expect(env.EMAIL_FROM).toBe("Team <team@example.com>");
+  });
+
+  it("rejects an invalid SMTP_PORT", () => {
+    expect(() => parseEnv({ ...base, SMTP_PORT: "not-a-port" })).toThrow(/SMTP_PORT/);
   });
 });
