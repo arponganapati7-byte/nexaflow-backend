@@ -14,6 +14,7 @@ Early foundation (Phase 1). Working today:
 - Strict TypeScript, ESLint, Prettier and tests with Vitest
 - GitHub Actions CI, with `main` protected
 - `GET /health` (liveness) and `GET /ready` (readiness, checks the database)
+- Email verification and password reset
 
 Planned next: PostgreSQL with Drizzle, Better Auth, organizations and roles. These are not implemented yet.
 
@@ -31,7 +32,7 @@ pnpm dev
 
 The server starts on `http://localhost:3000`. Interactive API docs are at `http://localhost:3000/docs`.
 
-## Local database
+## Local services
 
 Requires Docker Desktop.
 
@@ -40,7 +41,8 @@ Copy-Item .env.example .env   # then set POSTGRES_PASSWORD in .env
 pnpm db:up
 ```
 
-`pnpm db:down` stops the database and keeps its data.
+`pnpm db:up` starts PostgreSQL and Mailpit. The Mailpit web inbox is at `http://localhost:8025`.
+`pnpm db:down` stops the services and keeps the database data.
 
 ## Scripts
 
@@ -58,11 +60,14 @@ pnpm db:up
 
 Copy `.env.example` to `.env` to override defaults. Real `.env` files are never committed.
 
-| Variable    | Default       | Description                                                    |
-| ----------- | ------------- | -------------------------------------------------------------- |
-| `NODE_ENV`  | `development` | `development`, `test` or `production`                          |
-| `PORT`      | `3000`        | Port to listen on                                              |
-| `LOG_LEVEL` | `info`        | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+| Variable     | Default                              | Description                                                    |
+| ------------ | ------------------------------------ | -------------------------------------------------------------- |
+| `NODE_ENV`   | `development`                        | `development`, `test` or `production`                          |
+| `PORT`       | `3000`                               | Port to listen on                                              |
+| `LOG_LEVEL`  | `info`                               | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent` |
+| `SMTP_HOST`  | `localhost`                          | SMTP server hostname                                           |
+| `SMTP_PORT`  | `1025`                               | SMTP server port                                               |
+| `EMAIL_FROM` | `NexaFlow <no-reply@nexaflow.local>` | Default sender address for transactional emails                |
 
 ## Project structure
 

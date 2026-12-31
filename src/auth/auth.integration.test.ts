@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { createDatabase, type Database } from "../db/client.js";
 import { runMigrations } from "../db/migrate.js";
-import { createAuth } from "./auth.js";
+import { createTestAuth } from "../test-support/create-test-auth.js";
 
 const origin = "http://localhost:3001";
 const user = {
@@ -41,12 +41,7 @@ describe("authentication", () => {
     container = await new PostgreSqlContainer("pgvector/pgvector:pg17").start();
     database = createDatabase(container.getConnectionUri());
     await runMigrations(database.db);
-    const auth = createAuth({
-      db: database.db,
-      secret: "integration-test-secret-0123456789abcdef",
-      baseURL: "http://localhost:3000",
-      trustedOrigins: [origin],
-    });
+    const { auth } = createTestAuth(database.db, { trustedOrigins: [origin] });
     app = createApp({ auth, trustedOrigins: [origin] });
     const response = await post("/api/auth/sign-up/email", user);
     expect(response.status).toBe(200);

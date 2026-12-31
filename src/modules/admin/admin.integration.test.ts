@@ -2,10 +2,10 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testconta
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app.js";
-import { createAuth } from "../../auth/auth.js";
 import { createDatabase, type Database } from "../../db/client.js";
 import { runMigrations } from "../../db/migrate.js";
 import { user } from "../../db/schema/index.js";
+import { createTestAuth } from "../../test-support/create-test-auth.js";
 
 const origin = "http://localhost:3001";
 const password = "correct-horse-battery-staple";
@@ -60,12 +60,7 @@ describe("platform roles", () => {
     container = await new PostgreSqlContainer("pgvector/pgvector:pg17").start();
     database = createDatabase(container.getConnectionUri());
     await runMigrations(database.db);
-    const auth = createAuth({
-      db: database.db,
-      secret: "integration-test-secret-0123456789abcdef",
-      baseURL: "http://localhost:3000",
-      trustedOrigins: [origin],
-    });
+    const { auth } = createTestAuth(database.db, { trustedOrigins: [origin] });
     app = createApp({ auth, db: database.db, trustedOrigins: [origin] });
     app.get("/v1/admin/_test/content", (c) => c.json({ ok: true }));
 
