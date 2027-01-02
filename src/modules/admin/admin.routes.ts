@@ -18,9 +18,11 @@ const AdminUserSchema = z
 const listUsersRoute = createRoute({
   method: "get",
   path: "/v1/admin/users",
+  operationId: "listAdminUsers",
   tags: ["Platform admin"],
   summary: "List platform users",
   description: "Super admins only. Paginated with limit and offset, ordered by email.",
+  security: [{ sessionCookie: [] }],
   request: {
     query: z.object({
       limit: z.coerce.number().int().min(1).max(100).default(50),

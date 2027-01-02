@@ -16,8 +16,10 @@ const MemberSchema = z
 const listOrganizationsRoute = createRoute({
   method: "get",
   path: "/v1/organizations",
+  operationId: "listOrganizations",
   tags: ["Organizations"],
   summary: "List my organizations",
+  security: [{ sessionCookie: [] }],
   responses: {
     200: {
       description: "Organizations the signed-in user belongs to",
@@ -33,9 +35,11 @@ const listOrganizationsRoute = createRoute({
 const listMembersRoute = createRoute({
   method: "get",
   path: "/v1/organizations/{orgId}/members",
+  operationId: "listOrganizationMembers",
   tags: ["Organizations"],
   summary: "List the members of an organization",
   description: "Returns 404 when the user is not a member, exactly as for an unknown organization.",
+  security: [{ sessionCookie: [] }],
   request: { params: z.object({ orgId: z.string() }) },
   responses: {
     200: {

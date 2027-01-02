@@ -22,8 +22,10 @@ const HealthResponseSchema = z
 const healthRoute = createRoute({
   method: "get",
   path: "/health",
+  operationId: "getHealth",
   tags: ["System"],
   summary: "Service health check",
+  security: [],
   responses: {
     200: {
       description: "The service is running",
@@ -42,9 +44,11 @@ const ReadyResponseSchema = z
 const readyRoute = createRoute({
   method: "get",
   path: "/ready",
+  operationId: "getReadiness",
   tags: ["System"],
   summary: "Readiness check",
   description: "Returns 503 if a required dependency, such as the database, is unavailable.",
+  security: [],
   responses: {
     200: {
       description: "All dependencies are available",
@@ -69,10 +73,12 @@ const MeResponseSchema = z
 const meRoute = createRoute({
   method: "get",
   path: "/v1/me",
+  operationId: "getCurrentUser",
   tags: ["Account"],
   summary: "Current user",
   description:
     "Returns the signed-in user and their platform role (user, editor or super_admin). Requires a valid session cookie.",
+  security: [{ sessionCookie: [] }],
   responses: {
     200: {
       description: "The signed-in user",
@@ -202,6 +208,13 @@ export function createApp(options: AppOptions = {}) {
     registerOrganizationRoutes(app, db);
     registerAdminRoutes(app, db);
   }
+  app.openAPIRegistry.registerComponent("securitySchemes", "sessionCookie", {
+    type: "apiKey",
+    in: "cookie",
+    name: "better-auth.session_token",
+    description:
+      "Session cookie set by the sign-in endpoints. Over HTTPS the cookie name carries a __Secure- prefix.",
+  });
 
   app.doc31("/openapi.json", {
     openapi: "3.1.0",
@@ -210,6 +223,7 @@ export function createApp(options: AppOptions = {}) {
       version: "0.1.0",
       description: "Backend API for the NexaFlow project management platform.",
     },
+    servers: [{ url: "http://localhost:3000", description: "Local development" }],
   });
 
   app.get("/docs", Scalar({ url: "/openapi.json" }));
